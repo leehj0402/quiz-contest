@@ -107,8 +107,17 @@ Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
 | `/testids` | 화면 파일의 `data-testid`를 공고 2.6절 목록과 대조 |
 | `/evidence` | 지금 상태를 보고서용 증거 형식으로 정리 |
 
+## 5.1 서브에이전트와 스킬
+
+| 파일 | 쓰는 때 |
+|---|---|
+| `.claude/agents/security-reviewer.md` | DB 정책·권한·함수와 서버 코드를 규칙·보안 수칙에 비추어 검토(코드는 고치지 않음) |
+| `.claude/agents/rules-tester.md` | 배포 앱을 Playwright MCP로 시험하고 결과를 표로 보고 |
+| `.claude/skills/evidence-log/SKILL.md` | 클로드 결과가 실제와 다를 때 공고 3.3절 5번 증거 가~다를 모음 |
+
+- 공고 3.3절 3번: 서브에이전트와 스킬 파일을 마감 판에 넣고, **각각에 맡긴 일과 지적을 받아들였는지와 그 근거**를 보고서에 적어야 한다
+
 ## 6. 아직 정하지 않은 것
 
-- 제출자 학번 끝 4자리와 이름(`submitter` 표지, `NEXT_PUBLIC_SUBMITTER`)
 - 배포 주소(Vercel), Supabase 프로젝트 주소
 - `docs/PRD.md` S4의 본문 길이 500자 → 1000자로 맞출 것(`docs/DESIGN.md` 10절 1번)

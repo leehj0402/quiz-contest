@@ -7,8 +7,9 @@ export default function Footer() {
   const sha = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA;
   const buildSha = sha ? sha.slice(0, 7) : 'dev';
 
-  // 예: 「3017 홍길동」. 실제 값은 .env 와 Vercel 환경 변수에 둔다.
-  const submitter = process.env.NEXT_PUBLIC_SUBMITTER || '0000 이름';
+  // 공고 2.6.9항의 예: 「3017 홍길동」. 제출자 자신의 학번·이름은 공고 3.2절 4번의 예외다.
+  // 환경 변수가 없어도 표지가 비지 않도록 기본값에 실제 값을 둔다(없으면 총점 -2점).
+  const submitter = process.env.NEXT_PUBLIC_SUBMITTER || '1970 이현지';
 
   return (
     <footer>
