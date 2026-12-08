@@ -256,6 +256,7 @@ grant execute on function qz_register(text, text)   to authenticated;
 | `qz_approve_question(question_id)` | 승인 | 로그인 / 소유자 / `now() < starts_at`(R16) / **승인 검사 4가지(R51~R55)** |
 | `qz_unapprove_question(question_id)` | 승인 취소 | 로그인 / 소유자 / `now() < starts_at`(R16) |
 | `qz_start_attempt(contest_id)` | 응시 시작 + 섞기 저장 | 로그인 / 내 `role = 'player'`(R6) / `starts_at <= now() < ends_at`(R14) / 승인 문항 5~20개(R15) / 같은 대회 응시 기록 없음(R17, R18) |
+| `qz_save_answer(attempt_id, question_id, display)` | 제출 전 답 임시 저장 | 로그인 / 내 응시 / `submitted_at is null`(R19) / 그 응시의 문항만 / 보이는 자리 번호 1~4를 섞기 전 번호로 환원. R20의 「이어 풀 때 고른 답 유지」에 필요해 더함 |
 | `qz_record_leave(attempt_id)` | 이탈 횟수 +1 | 로그인 / 내 응시 / `submitted_at is null`(제출 뒤에는 세지 않음) |
 | `qz_submit_answers(attempt_id, answers)` | 제출·채점 | 로그인 / 내 응시 / `submitted_at is null`(R19) / 그 응시의 문항만 / 선택지 1~4 / 지각 판정(R22, R23) |
 
