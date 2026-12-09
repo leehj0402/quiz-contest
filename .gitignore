@@ -11,6 +11,7 @@
 # 환경 변수 (공고 3.2절 3번: 키를 저장소에 올리면 총점 -5점)
 .env
 .env.*
+.env*.local
 !.env.example
 
 # 로그와 디버그
@@ -26,3 +27,6 @@ Thumbs.db
 
 # 클로드 대화 기록 (공고 4.1절 6번: 저장소에 커밋하지 말아야 함)
 session-export-*.zip
+
+# Playwright MCP 가 남기는 스냅샷·추적 파일
+.playwright-mcp/
