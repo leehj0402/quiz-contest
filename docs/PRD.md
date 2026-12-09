@@ -233,7 +233,7 @@
 | 입력 | 상한(안) |
 |---|---|
 | 대회 이름 `contest-title` | 100자 |
-| 문항 본문 `question-body` | 500자 |
+| 문항 본문 `question-body` | 1000자 |
 | 선택지 `question-choice-1`~`-4` | 200자 |
 | 판단 기준 `question-criterion` | 300자 |
 | 근거 문장 `question-evidence` | 500자 |

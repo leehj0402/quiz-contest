@@ -353,4 +353,4 @@ tar -tf ..\학번_저장소.zip | Select-String '.git/HEAD'
 1. `docs/TEST-PLAN.md` 작성 (R1~R81, S1~S6을 시험 항목으로)
 2. `CLAUDE.md`, `README.md` 작성
 3. `.claude/` 아래 커스텀 명령어·서브에이전트·스킬
-4. `docs/PRD.md` S4의 본문 길이 500자 → 1000자 (DESIGN 미결 1번)
+4. ~~`docs/PRD.md` S4의 본문 길이 500자 → 1000자 (DESIGN 미결 1번)~~ → 끝냈음
