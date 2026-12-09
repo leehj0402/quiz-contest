@@ -104,5 +104,29 @@ qz_responses       | true
 
 ### 다. 고친 증거
 
-- 고친 커밋: (아래 「fix」 커밋 번호를 적는다)
-- 고친 내용: 5.2 쿼리에 `and relkind = 'r'`을 더하고, 주석에 왜 그 조건이 필요한지 적었다.
+- 고치기 전 상태를 남긴 커밋: `80b068e` (`wip: schema.sql 5.2 점검 쿼리가 색인·제약까지 집어 25행을 돌려줌 (증거용)`)
+- 고친 커밋: `159327e` (`fix(db): schema.sql 5.2 점검 쿼리를 relkind='r'로 좁힘`)
+- 고친 내용: 5.2 쿼리에 `and relkind = 'r'`을 더하고, 왜 그 조건이 필요한지 주석에 적었다.
+- 고친 뒤 Supabase MCP `execute_sql`로 같은 쿼리를 다시 실행한 결과 — **7행, 모두 `true`**:
+
+```
+table_name         | rls_on
+-------------------+-------
+qz_ai_calls        | true
+qz_attempts        | true
+qz_contest_sources | true
+qz_contests        | true
+qz_profiles        | true
+qz_questions       | true
+qz_responses       | true
+```
+
+주석의 「기대: 7행 모두 relrowsecurity = true」와 같아졌다.
+
+### 남은 것 (이 사례에서 확인하지 못한 것)
+
+- 5.1(`information_schema.tables`)도 뷰를 함께 집을 수 있다. 지금은 `qz_` 뷰가 없어
+  7행으로 맞지만, 뒤에 뷰를 더하면 같은 종류의 오해가 생긴다. 이번에는 고치지 않았다.
+- DB 상태가 S2를 지키는지는 **설정만** 확인했다(RLS 켜짐, 쓰기 권한 0, 정책 6개).
+  publishable 키로 `curl` 직접 요청을 보내 실제로 거부되는지는 아직 확인하지 않았다.
+  PRD S2의 「자체 점검 방법」이 요구하는 것은 그 `curl` 확인이다.
