@@ -452,7 +452,6 @@ declare
   v_source      text;
   v_haystack    text;
   v_distinct    int;
-  v_approved_n  int;
 begin
   select contest_id, body, choices, criterion, evidence, evidence_source, approved
     into v_contest, v_body, v_choices, v_criterion, v_evidence, v_ev_source, v_approved
@@ -471,12 +470,11 @@ begin
     return qz_blocked('이미 승인된 문항임');
   end if;
 
-  -- R15 상한: 승인 문항은 20개를 넘을 수 없다
-  select count(*) into v_approved_n
-  from qz_questions where contest_id = v_contest and approved;
-  if v_approved_n >= 20 then
-    return qz_blocked('승인 문항은 20개까지임');
-  end if;
+  -- 승인 개수 상한은 두지 않는다.
+  --   공고 2.2절 3번 하위3은 「승인한 문항 수가 5개 이상 20개 이하일 때만 응시를
+  --   시작할 수 있음」이다(R15). 제한하는 것은 응시 시작이고 승인이 아니다.
+  --   여기서 21번째 승인을 막으면 공고에 없는 제한을 더하는 것이 된다.
+  --   20개 초과 검사는 qz_start_attempt에만 둔다. report/evidence/EVIDENCE.md 사례 2.
 
   -- ---------------------------------------------------------------------------
   -- 검사 1 [R51] 최상급 표현이 있으면 판단 기준이 있어야 한다.
