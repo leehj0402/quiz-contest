@@ -390,9 +390,15 @@ order by table_name;
 
 -- 5.2 RLS가 모두 켜졌는가 (S2)
 --   기대: 7행 모두 relrowsecurity = true
+--   relkind = 'r'(보통 테이블)로 좁혀야 한다. pg_class에는 테이블만 있지 않고
+--   색인(relkind='i')과 시퀀스(relkind='S')도 들어 있다. 제약이 만든 색인까지
+--   이름이 qz_로 시작하므로 이 조건을 빼면 25행이 나오고, 그것들의 relrowsecurity는
+--   언제나 false다. 그러면 S2를 확인하려고 만든 쿼리가 거꾸로 「RLS가 꺼진 것이
+--   18개 있다」고 잘못 읽히게 된다. report/evidence/EVIDENCE.md 사례 1.
 select relname as table_name, relrowsecurity as rls_on
 from pg_class
 where relnamespace = 'public'::regnamespace
+  and relkind = 'r'
   and relname like 'qz!_%' escape '!'
 order by relname;
 
