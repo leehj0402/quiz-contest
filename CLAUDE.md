@@ -120,4 +120,3 @@ Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
 ## 6. 아직 정하지 않은 것
 
 - 배포 주소(Vercel), Supabase 프로젝트 주소
-- `docs/PRD.md` S4의 본문 길이 500자 → 1000자로 맞출 것(`docs/DESIGN.md` 10절 1번)
