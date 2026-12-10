@@ -12,7 +12,21 @@ import { kst } from '@/lib/time';
 export const dynamic = 'force-dynamic';
 
 export default async function Home() {
-  const { supabase, user, profile } = await getViewer();
+  const { supabase, user, profile, ready } = await getViewer();
+
+  // 환경 변수가 없으면 Supabase를 부르지 않고 알린다.
+  //   까닭: 여기서 죽으면 공통 바닥의 build-sha·submitter 까지 사라진다(R66, R67).
+  if (!ready) {
+    return (
+      <main>
+        <h1>퀴즈 대회</h1>
+        <p className="error">
+          서버에 Supabase 환경 변수(NEXT_PUBLIC_SUPABASE_URL,
+          NEXT_PUBLIC_SUPABASE_ANON_KEY)가 설정되지 않았습니다.
+        </p>
+      </main>
+    );
+  }
 
   // 첫 로그인 뒤 역할이 없으면 역할 선택 화면으로 보낸다.
   if (user && !profile) redirect('/role');

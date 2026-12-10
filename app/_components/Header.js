@@ -4,7 +4,17 @@ import { getViewer } from '@/lib/viewer';
 import { signOut } from '@/lib/actions/auth';
 
 export default async function Header() {
-  const { user, profile } = await getViewer();
+  const { user, profile, ready } = await getViewer();
+
+  if (!ready) {
+    return (
+      <header className="site-head">
+        <Link href="/" className="brand">
+          퀴즈 대회
+        </Link>
+      </header>
+    );
+  }
 
   return (
     <header className="site-head">
