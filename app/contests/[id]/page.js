@@ -8,6 +8,7 @@ import Result from '@/app/_components/Result';
 import SetterForm from './_components/SetterForm';
 import QuestionLists from './_components/QuestionLists';
 import AttemptsTable from './_components/AttemptsTable';
+import PlayerPanel from './_components/PlayerPanel';
 import { getViewer } from '@/lib/viewer';
 import { kst } from '@/lib/time';
 
@@ -63,6 +64,18 @@ export default async function ContestPage({ params, searchParams }) {
     attempts = at ?? [];
   }
 
+  // 응시자의 응시 상태. qz_attempts 정책은 「본인 것만」이다(R38).
+  let myAttempt = null;
+  if (user && profile?.role === 'player') {
+    const { data: mine } = await supabase
+      .from('qz_attempts')
+      .select('id, submitted_at')
+      .eq('contest_id', id)
+      .eq('player_id', user.id)
+      .maybeSingle();
+    myAttempt = mine ?? null;
+  }
+
   return (
     <main>
       <h1>{contest.title}</h1>
@@ -90,6 +103,8 @@ export default async function ContestPage({ params, searchParams }) {
           <AttemptsTable attempts={attempts} />
         </>
       ) : null}
+
+      {profile?.role === 'player' ? <PlayerPanel contestId={id} myAttempt={myAttempt} /> : null}
 
       {user && !isSetter && profile?.role === 'setter' ? (
         <p className="notice">자기가 만든 대회의 문항만 등록하거나 고칠 수 있습니다(R8).</p>
