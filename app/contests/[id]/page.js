@@ -9,6 +9,7 @@ import SetterForm from './_components/SetterForm';
 import QuestionLists from './_components/QuestionLists';
 import AttemptsTable from './_components/AttemptsTable';
 import PlayerPanel from './_components/PlayerPanel';
+import Leaderboard from '@/app/_components/Leaderboard';
 import { getViewer } from '@/lib/viewer';
 import { kst } from '@/lib/time';
 
@@ -76,6 +77,9 @@ export default async function ContestPage({ params, searchParams }) {
     myAttempt = mine ?? null;
   }
 
+  // 순위표는 외부인도 본다(R44). 함수가 순위·이름·점수·걸린 시간만 준다.
+  const { data: board } = await supabase.rpc('qz_leaderboard', { p_contest_id: id });
+
   return (
     <main>
       <h1>{contest.title}</h1>
@@ -110,7 +114,13 @@ export default async function ContestPage({ params, searchParams }) {
         <p className="notice">자기가 만든 대회의 문항만 등록하거나 고칠 수 있습니다(R8).</p>
       ) : null}
 
+      <Leaderboard rows={board ?? []} />
+
       <p className="row">
+        {/* 순위표를 이 화면에도 두고 전용 화면으로 가는 링크도 둔다(공고 2.6.8항) */}
+        <Link data-testid="leaderboard-link" href={`/contests/${id}/leaderboard`}>
+          순위표 화면으로
+        </Link>
         <Link href="/">대회 목록으로</Link>
         {ended ? <span className="muted">끝난 대회입니다.</span> : null}
       </p>
