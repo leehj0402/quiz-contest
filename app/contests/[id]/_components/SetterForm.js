@@ -5,6 +5,7 @@
 //         문장·근거의 출처를 채워 question-save 로 저장」이다(R69). 자료 칸이 같은
 //         양식 안에 있어야 question-save 한 번으로 자료까지 저장된다(DESIGN 5.9절).
 import { saveQuestion, saveSource } from '@/lib/actions/contest';
+import { aiDraft } from '@/lib/actions/ai';
 
 export default function SetterForm({ contestId, sourceText }) {
   return (
@@ -32,7 +33,15 @@ export default function SetterForm({ contestId, sourceText }) {
         <button data-testid="source-save" type="submit" formAction={saveSource} formNoValidate>
           자료만 저장
         </button>
+        {/* R81: 누르면 source-text 의 자료로 초안을 만든다. 호출은 서버 액션에서만 한다 */}
+        <button data-testid="ai-draft" type="submit" formAction={aiDraft} formNoValidate>
+          AI로 문항 초안 만들기
+        </button>
       </div>
+      <p className="hint">
+        AI 초안도 초안으로 저장되며 승인 검사를 똑같이 받습니다(R10, R55). 호출이 실패하면
+        아래 손으로 넣는 칸을 쓰십시오(R49, R50).
+      </p>
 
       <hr />
 
