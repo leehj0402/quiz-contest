@@ -237,3 +237,150 @@ false | 막힘: 승인 문항이 20개 이하여야 함 | (null)     | 0
 - `docs/PRD.md` 236행은 문항 본문 상한을 500자로 적고 있으나 `db/schema.sql`과
   `db/functions.sql`은 1000자다. 이 사례와 별개의 어긋남이고 아직 고치지 않았다
   (CLAUDE.md 6절에 1000자로 맞추기로 적혀 있다).
+
+---
+
+## 사례 3. `db/schema.sql` 3절이 테이블 권한만 거두고 시퀀스 권한을 남겼다
+
+- 틀린 곳: `db/schema.sql` 3절 (고치기 전 276~298행) — `revoke all on <테이블>`은 7개 모두
+  있었으나 `qz_ai_calls.id`(bigserial)가 쓰는 `qz_ai_calls_id_seq`에는 아무 revoke도 없었다
+- 어긴 규칙: **없음(해당 없음)**. 공고 2장의 규칙을 어긴 것이 아니다. CLAUDE.md 3.1절이 말하는
+  최소 권한(「함수 실행 권한은 public에서 revoke하고 필요한 역할에만 grant한다」)의 취지와 어긋난 것이다
+- **악용 경로는 찾지 못했다.** 그래서 「막았다」가 아니라 「쓰지 않는 권한을 거두었다」가 맞는 말이다
+
+### 가. 클로드가 빠뜨렸다는 증거
+
+- 빠뜨린 판 커밋: `72f4280` (`chore: Vercel 함수 지역을 싱가포르(sin1)로 지정`, 맨 위 커밋이었다)
+- 확인 명령과 결과:
+
+```
+git show 72f4280:db/schema.sql | grep -c -i "sequence"
+0
+```
+
+- `db/schema.sql` 2절 주석은 「테이블을 더할 때마다 이 목록에 넣는다」, 3절 주석은
+  「권한 자체를 거두면 정책 실수가 쓰기로 이어지지 않는다. 두 겹으로 막는다(R47)」라고
+  적어 두었다. 그 「두 겹」을 테이블에만 적용하고, 1.7절에서 `bigserial` 열을 만들 때 함께
+  생기는 시퀀스에는 적용하지 않았다.
+
+### 가-2. 규칙을 알린 곳
+
+- **해당 없음.** 공고 2장에 시퀀스 권한을 다루는 규칙은 없다. 공고 2.7절이 요구하는 것은
+  RLS와 쓰기 제한이고, 그 둘은 지켜져 있었다(사례 3은 그 위에 남은 군더더기다).
+- 따라서 이 사례는 공고 3.3절 5번의 「규칙을 어긴 사례」로는 점수가 되지 않을 수 있다. 사례 1과 같다.
+
+### 가-3. 서브에이전트에 맡긴 일과 지적을 받아들인 근거 (공고 3.3절 3번)
+
+- 맡긴 파일: `.claude/agents/security-reviewer.md`
+- 맡긴 일: `qz_` 테이블의 정책·테이블 권한·시퀀스 권한·함수 실행 권한과 서버 코드를 공고 2장
+  규칙(R1~R81)과 보안 수칙(S1~S6)에 비추어 검토하고, 지적마다 publishable 키와 채점용 계정
+  토큰으로 Supabase REST·RPC에 실제 요청을 보내 막히는지 확인해 명령과 응답 원문을 낼 것.
+  고치지는 말 것. 그 에이전트에는 DB 도구가 없으므로 RLS·정책·권한·함수 ACL의 지금 상태는
+  내가 Supabase MCP로 뽑아 브리프에 담아 주었고, **시퀀스 권한은 「확인되지 않음」으로 알렸다.**
+- 그 에이전트의 지적: 낮음 3건 — ① 이 시퀀스 권한 ② 외부인 응답에 `setter_id`가 담김
+  ③ 서버 액션이 `error.message`를 그대로 `result`에 담음. 규칙 위반(높음·보통)은 없음.
+- **받아들였는지**: ①만 이 커밋에서 받아들여 고쳤다. ②③은 아직 고치지 않았다(남은 것에 적는다).
+- **받아들인 근거**: 에이전트의 보고를 그대로 믿지 않고 내가 Supabase MCP로 같은 것을 다시
+  조회해 권한이 실제로 있는 것을 보았다(아래 「나」). 또 에이전트가 「DB를 바꾸지 않았다」고
+  한 것도 내가 따로 확인했다 — 대회 수 7 그대로, `3f4bc5d1` 자료의 `updated_at`이
+  `2026-12-11 16:34:23`(에이전트가 `qz_save_source`를 시도한 17:1x보다 앞), 승인 수 5 그대로,
+  응시자3 응시의 `leave_count` 0 그대로, 표시 이름에 `probe`가 들어간 프로필 0건.
+
+### 나. 직접 확인한 결과 (고치기 전)
+
+- 방법: Supabase MCP `execute_sql` (프로젝트 `ikrfvznpqrpuepvhrjch`)
+- 고치기 전 판: `git log -1 --oneline` →
+
+```
+72f4280 chore: Vercel 함수 지역을 싱가포르(sin1)로 지정
+```
+
+- `has_sequence_privilege`로 본 결과 — `anon`과 `authenticated`에 세 권한이 모두 있었다:
+
+```
+역할           | select권한 | update권한 | usage권한
+---------------+------------+------------+-----------
+anon           | true       | true       | true
+authenticated  | true       | true       | true
+postgres       | true       | true       | true
+service_role   | true       | true       | true
+```
+
+- `pg_class.relacl` →
+  `postgres=rwU/postgres | anon=rwU/postgres | authenticated=rwU/postgres | service_role=rwU/postgres`
+- `information_schema.role_usage_grants` → `anon`·`authenticated`·`postgres`·`service_role`에
+  `USAGE` 4행. (이 뷰는 usage만 보여 준다. select·update는 보이지 않으므로 이 뷰만으로는
+  권한이 다 보이지 않는다.)
+- **악용 경로를 찾아본 결과**: publishable 키로 PostgREST에 `nextval`·`setval`을 불러 보았다.
+
+```
+POST $SB/rest/v1/rpc/nextval  -H "apikey: $ANON"  -d '{"regclass":"qz_ai_calls_id_seq"}'
+{"code":"PGRST202","details":"Searched for the function public.nextval with parameter regclass
+ or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache.",
+ "hint":null,"message":"Could not find the function public.nextval(regclass) in the schema cache"} [404]
+```
+
+  PostgREST는 노출 스키마(`public`)의 함수만 부를 수 있고 `nextval`은 `pg_catalog`에 있다.
+  `qz_ai_calls`에는 anon·authenticated의 insert 권한도 없다(3절, 사례 3 이전부터).
+  그래서 이 권한으로 실제로 할 수 있는 일은 확인되지 않았다.
+
+### 다. 고친 증거
+
+- 고친 커밋: `8a60455` (`fix(db): qz_ai_calls_id_seq의 anon·authenticated 권한을 거둠`)
+- Supabase에 적용한 SQL (MCP `execute_sql`):
+
+```sql
+revoke all on sequence public.qz_ai_calls_id_seq from anon, authenticated;
+```
+
+- 적용 뒤 같은 조회 — `anon`·`authenticated`가 모두 `false`가 되었다:
+
+```
+역할           | select권한 | update권한 | usage권한
+---------------+------------+------------+-----------
+anon           | false      | false      | false
+authenticated  | false      | false      | false
+postgres       | true       | true       | true
+service_role   | true       | true       | true
+```
+
+- `relacl`에서도 사라졌다: `postgres=rwU/postgres | service_role=rwU/postgres`
+- `role_usage_grants`의 `anon`·`authenticated` 행수: `0`
+- `db/schema.sql` 3.1절에 같은 revoke를, 5.7절에 점검 쿼리를 넣었다. **점검 쿼리를 실제로
+  돌려 보았다**(사례 1이 바로 점검 쿼리가 틀린 사례였으므로):
+  - `anon`·`authenticated`로 → **0행** (기대와 같음)
+  - 같은 쿼리의 역할만 `postgres`·`service_role`로 바꾸어 → **2행** 나옴.
+    즉 「언제나 0행이 나오는 쿼리」가 아니라 권한이 있으면 찾아낸다.
+
+- **AI 초안 단추가 그대로 동작하는지 확인했다.** 시퀀스는 `qz_ai_calls`에 insert할 때 쓰이므로
+  이것이 끊기지 않았는지 보아야 한다. 지금 대회 7개가 모두 시작 시각을 지나 R16이 먼저
+  막으므로, 출제자1 이름으로 시작 전 대회를 하나 만들어(`qz_create_contest`,
+  `6b7539c9-c9e3-4f9b-a19f-45dbbb0c82c7`, 시작 12분 뒤·길이 30분) 시험용 주소
+  `https://quiz-contest-test-1970.vercel.app`에서 출제자1로 로그인해 `source-text`에 자료를
+  넣고 `ai-draft`를 눌렀다. 화면 `build-sha`는 `72f4280`이었다(배포본은 고치지 않았다).
+  - 화면 `result`: `AI 초안을 초안 목록에 넣었습니다. 내용을 확인한 뒤 승인하십시오`
+  - `question-approve`(초안 승인 단추) 1개가 생겼다
+  - DB 확인: `qz_ai_calls` 행수 1 → **2**, 새 행의 `id`는 **2**(시퀀스가 번호를 내주었다),
+    `qz_ai_calls_id_seq`의 `last_value`도 **2**, `called_at` 2026-12-12 02:32:25(한국)
+  - 만들어진 초안: 본문 「태양계에서 가장 큰 행성은 무엇인가?」, 선택지 `[수성, 금성, 목성, 토성]`,
+    `correct_choice` 3(목성), `approved` false — 넣은 자료에 맞는 내용이다
+  - 까닭: `qz_ai_calls`에 insert 하는 것은 `security definer` 함수 `qz_ai_quota`이고,
+    그 함수는 소유자(`postgres`) 권한으로 돌므로 호출자의 시퀀스 권한을 쓰지 않는다
+
+### 남은 것 (이 사례에서 확인하지 못한 것)
+
+- 악용 경로를 끝까지 찾지 못했으므로 이 사례는 「뚫린 곳을 막았다」가 아니다. 쓰지 않는 권한을
+  거둔 것이다. 보고서에 그렇게 적는다.
+- 같은 데이터베이스에 다른 과제의 `tf_*` 시퀀스 4개가 있으나 이 과제와 무관하므로 건드리지 않았다.
+- security-reviewer가 지적한 나머지 둘은 아직 고치지 않았다.
+  - 외부인에게 `qz_contests.setter_id`가 나간다. `app/contests/[id]/page.js:30`의
+    `select('id, title, starts_at, ends_at, setter_id')`에서 받아 43행에서 `isSetter`를
+    가리는 데 쓴다. 첫 화면(`app/page.js:37`)은 `setter_id`를 받지 않으므로 손댈 곳은
+    대회 화면 한 곳이다. R42는 이메일만 금지하므로 규칙 위반은 아니다.
+    (publishable 키로 `qz_contests` 테이블을 직접 읽어도 `setter_id`는 나간다.
+    표를 고치려면 화면의 `select`만이 아니라 `qz_contests`의 select 권한 범위를
+    함께 손봐야 한다 — 이 사례에서는 하지 않았다.)
+  - 서버 액션 7곳이 `error.message`를 그대로 `result`·`e`에 담는다
+    (`lib/actions/attempt.js:17,38,71`, `lib/actions/auth.js:35,53,103`, `lib/actions/contest.js:20`).
+- 승인 검사 R51~R55가 각각 실제로 막는지는 이 사례에서 확인하지 않았다(에이전트도 하지 못했다).
+- 시험으로 만든 대회 `6b7539c9-c9e3-4f9b-a19f-45dbbb0c82c7`과 미승인 초안 1개는 지우지 않고 두었다.
