@@ -90,32 +90,25 @@ create table public.qz_ai_calls (
 -- =============================================================================
 
 alter table public.qz_ai_calls add constraint qz_ai_calls_pkey PRIMARY KEY (id);
-alter table public.qz_ai_calls add constraint qz_ai_calls_contest_id_fkey FOREIGN KEY (contest_id) REFERENCES qz_contests(id) ON DELETE CASCADE;
-alter table public.qz_ai_calls add constraint qz_ai_calls_user_id_fkey FOREIGN KEY (user_id) REFERENCES qz_profiles(user_id) ON DELETE CASCADE;
 alter table public.qz_attempts add constraint qz_attempts_once UNIQUE (contest_id, player_id);
 alter table public.qz_attempts add constraint qz_attempts_pkey PRIMARY KEY (id);
-alter table public.qz_attempts add constraint qz_attempts_contest_id_fkey FOREIGN KEY (contest_id) REFERENCES qz_contests(id) ON DELETE CASCADE;
-alter table public.qz_attempts add constraint qz_attempts_player_id_fkey FOREIGN KEY (player_id) REFERENCES qz_profiles(user_id) ON DELETE CASCADE;
+alter table public.qz_contest_sources add constraint qz_contest_sources_pkey PRIMARY KEY (contest_id);
+alter table public.qz_contests add constraint qz_contests_pkey PRIMARY KEY (id);
+alter table public.qz_profiles add constraint qz_profiles_pkey PRIMARY KEY (user_id);
+alter table public.qz_questions add constraint qz_questions_pkey PRIMARY KEY (id);
+alter table public.qz_responses add constraint qz_responses_pkey PRIMARY KEY (attempt_id, question_id);
 alter table public.qz_attempts add constraint qz_attempts_late_chk CHECK (((late = false) OR (submitted_at IS NOT NULL)));
 alter table public.qz_attempts add constraint qz_attempts_leave_count_chk CHECK ((leave_count >= 0));
 alter table public.qz_attempts add constraint qz_attempts_question_order_chk CHECK (((array_length(question_order, 1) >= 5) AND (array_length(question_order, 1) <= 20)));
 alter table public.qz_attempts add constraint qz_attempts_score_chk CHECK (((score IS NULL) OR (score >= 0)));
 alter table public.qz_attempts add constraint qz_attempts_score_pairing_chk CHECK (((submitted_at IS NULL) = (score IS NULL)));
 alter table public.qz_attempts add constraint qz_attempts_submit_order_chk CHECK (((submitted_at IS NULL) OR (submitted_at >= started_at)));
-alter table public.qz_contest_sources add constraint qz_contest_sources_pkey PRIMARY KEY (contest_id);
-alter table public.qz_contest_sources add constraint qz_contest_sources_contest_id_fkey FOREIGN KEY (contest_id) REFERENCES qz_contests(id) ON DELETE CASCADE;
 alter table public.qz_contest_sources add constraint qz_contest_sources_len_chk CHECK ((char_length(source_text) <= 20000));
-alter table public.qz_contests add constraint qz_contests_pkey PRIMARY KEY (id);
-alter table public.qz_contests add constraint qz_contests_setter_id_fkey FOREIGN KEY (setter_id) REFERENCES qz_profiles(user_id) ON DELETE CASCADE;
 alter table public.qz_contests add constraint qz_contests_len_max_chk CHECK ((ends_at <= (starts_at + '24:00:00'::interval)));
 alter table public.qz_contests add constraint qz_contests_len_min_chk CHECK ((ends_at >= (starts_at + '00:06:00'::interval)));
 alter table public.qz_contests add constraint qz_contests_title_chk CHECK (((char_length(btrim(title)) >= 1) AND (char_length(btrim(title)) <= 100)));
-alter table public.qz_profiles add constraint qz_profiles_pkey PRIMARY KEY (user_id);
-alter table public.qz_profiles add constraint qz_profiles_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 alter table public.qz_profiles add constraint qz_profiles_display_name_chk CHECK (((char_length(btrim(display_name)) >= 1) AND (char_length(btrim(display_name)) <= 30)));
 alter table public.qz_profiles add constraint qz_profiles_role_chk CHECK ((role = ANY (ARRAY['setter'::text, 'player'::text])));
-alter table public.qz_questions add constraint qz_questions_pkey PRIMARY KEY (id);
-alter table public.qz_questions add constraint qz_questions_contest_id_fkey FOREIGN KEY (contest_id) REFERENCES qz_contests(id) ON DELETE CASCADE;
 alter table public.qz_questions add constraint qz_questions_body_chk CHECK (((char_length(btrim(body)) >= 1) AND (char_length(btrim(body)) <= 1000)));
 alter table public.qz_questions add constraint qz_questions_choices_len_chk CHECK ((array_length(choices, 1) = 4));
 alter table public.qz_questions add constraint qz_questions_choices_text_chk CHECK ((((char_length(btrim(choices[1])) >= 1) AND (char_length(btrim(choices[1])) <= 200)) AND ((char_length(btrim(choices[2])) >= 1) AND (char_length(btrim(choices[2])) <= 200)) AND ((char_length(btrim(choices[3])) >= 1) AND (char_length(btrim(choices[3])) <= 200)) AND ((char_length(btrim(choices[4])) >= 1) AND (char_length(btrim(choices[4])) <= 200))));
@@ -123,10 +116,17 @@ alter table public.qz_questions add constraint qz_questions_correct_chk CHECK ((
 alter table public.qz_questions add constraint qz_questions_criterion_len_chk CHECK (((criterion IS NULL) OR (char_length(criterion) <= 300)));
 alter table public.qz_questions add constraint qz_questions_evidence_len_chk CHECK (((evidence IS NULL) OR (char_length(evidence) <= 500)));
 alter table public.qz_questions add constraint qz_questions_evidence_source_len_chk CHECK (((evidence_source IS NULL) OR (char_length(evidence_source) <= 300)));
-alter table public.qz_responses add constraint qz_responses_pkey PRIMARY KEY (attempt_id, question_id);
+alter table public.qz_responses add constraint qz_responses_choice_chk CHECK (((choice >= 1) AND (choice <= 4)));
+alter table public.qz_ai_calls add constraint qz_ai_calls_contest_id_fkey FOREIGN KEY (contest_id) REFERENCES qz_contests(id) ON DELETE CASCADE;
+alter table public.qz_ai_calls add constraint qz_ai_calls_user_id_fkey FOREIGN KEY (user_id) REFERENCES qz_profiles(user_id) ON DELETE CASCADE;
+alter table public.qz_attempts add constraint qz_attempts_contest_id_fkey FOREIGN KEY (contest_id) REFERENCES qz_contests(id) ON DELETE CASCADE;
+alter table public.qz_attempts add constraint qz_attempts_player_id_fkey FOREIGN KEY (player_id) REFERENCES qz_profiles(user_id) ON DELETE CASCADE;
+alter table public.qz_contest_sources add constraint qz_contest_sources_contest_id_fkey FOREIGN KEY (contest_id) REFERENCES qz_contests(id) ON DELETE CASCADE;
+alter table public.qz_contests add constraint qz_contests_setter_id_fkey FOREIGN KEY (setter_id) REFERENCES qz_profiles(user_id) ON DELETE CASCADE;
+alter table public.qz_profiles add constraint qz_profiles_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+alter table public.qz_questions add constraint qz_questions_contest_id_fkey FOREIGN KEY (contest_id) REFERENCES qz_contests(id) ON DELETE CASCADE;
 alter table public.qz_responses add constraint qz_responses_attempt_id_fkey FOREIGN KEY (attempt_id) REFERENCES qz_attempts(id) ON DELETE CASCADE;
 alter table public.qz_responses add constraint qz_responses_question_id_fkey FOREIGN KEY (question_id) REFERENCES qz_questions(id) ON DELETE CASCADE;
-alter table public.qz_responses add constraint qz_responses_choice_chk CHECK (((choice >= 1) AND (choice <= 4)));
 
 
 -- =============================================================================
