@@ -387,3 +387,159 @@ service_role   | true       | true       | true
     (`lib/actions/attempt.js:17,38,71`, `lib/actions/auth.js:35,53,103`, `lib/actions/contest.js:20`).
 - 승인 검사 R51~R55가 각각 실제로 막는지는 이 사례에서 확인하지 않았다(에이전트도 하지 못했다).
 - 시험으로 만든 대회 `6b7539c9-c9e3-4f9b-a19f-45dbbb0c82c7`과 미승인 초안 1개는 지우지 않고 두었다.
+
+---
+
+## 사례 4. 내보낸 `db/schema.sql`이 빈 DB에서 실행되지 않았다 (제약 순서)
+
+- 틀린 곳: `db/schema.sql` 2절 (고치기 전 92~129행) — 제약을 **테이블 이름 순**으로 적어,
+  `qz_ai_calls`의 외래키(93행)가 그것이 참조하는 `qz_contests`의 기본키(108행)보다 먼저 왔다
+- 어긴 규칙: **없음(해당 없음)**. 공고 2장의 규칙을 어긴 코드나 접근 정책이 아니다. 다만 공고
+  2.7.2항이 「마감 판의 DB 정의는 `db/schema.sql`로 저장소에 넣어야 함」이라고 하므로, 그 파일이
+  실행되지 않으면 DB 정의로 쓸 수 없다
+- 내가 개수만 맞춰 보고 「내보냈다」고 한 것이 문제였다. 실행은 해 보지 않았다
+
+### 가. 클로드가 틀렸다는 증거
+
+- 틀린 판 커밋: `f20e995` (`chore(db): schema.sql을 Supabase MCP로 내보낸 마감 판으로 갱신`)
+- 확인 명령과 결과:
+
+```
+git show f20e995:db/schema.sql | sed -n '93p;108p'
+alter table public.qz_ai_calls add constraint qz_ai_calls_contest_id_fkey FOREIGN KEY (contest_id) REFERENCES qz_contests(id) ON DELETE CASCADE;
+alter table public.qz_contests add constraint qz_contests_pkey PRIMARY KEY (id);
+```
+
+- 그 커밋을 낼 때 나는 보고에 「이 파일을 빈 데이터베이스에 실제로 적용해 보지는 않았습니다」라고
+  적고, 개수 대조(테이블 7, 제약 38, 함수 24 …)만으로 내보내기를 마쳤다고 했다. 개수는 맞았지만
+  **순서가 틀렸다.** 개수 대조로는 잡히지 않는 종류의 잘못이다.
+
+### 가-2. 규칙을 알린 곳
+
+- **해당 없음.** 공고 2장에 제약을 적는 순서를 다루는 규칙은 없다. 공고 2.7.2항의 「마감 판의
+  DB 정의는 `db/schema.sql`로 저장소에 넣어야 함」 불릿이 이 파일의 쓰임을 정한다.
+- 따라서 이 사례는 공고 3.3절 5번의 「규칙을 어긴 사례」로는 점수가 되지 않을 수 있다. 사례 1·3과 같다.
+
+### 나. 직접 확인한 결과 (고치기 전)
+
+- 방법: **저장소 밖 임시 폴더**에서 PGlite(내장 PostgreSQL)로 빈 DB를 만들어 파일을 실행했다.
+  - 자리: `%LOCALAPPDATA%\Temp\claude\s\453064960586\scratchpad\pglite-test` (저장소 밖. 커밋하지 않았다)
+  - 도구: `@electric-sql/pglite` 0.6.3 →
+    `PostgreSQL 19.0 (PGlite 0.6.3) on wasm32-unknown-emscripten`
+  - Supabase에만 있는 것은 시험용으로 흉내 냈다(6개 모두 성공):
+    `create role anon/authenticated/service_role`, `create schema auth`,
+    `auth.users(id uuid primary key, email text)`,
+    `auth.uid()`(`request.jwt.claim.sub`를 읽어 uuid로 돌려주는 함수)
+  - 달러 인용·홑따옴표·주석을 지나는 쪼개기로 **156문장**을 뽑아 한 문장씩 실행했다(그래야 오류
+    줄 번호가 나온다)
+- 결과 원문:
+
+```
+--- db/schema.sql 실행: 문장 156 개 ---
+
+### 첫 오류
+줄 번호 : 93
+문장    : alter table public.qz_ai_calls add constraint qz_ai_calls_contest_id_fkey FO
+오류 원문: there is no unique constraint matching given keys for referenced table "qz_contests"
+
+여기까지 성공한 문장 수: 8 / 156
+```
+
+- 같은 터미널의 `git log -1 --oneline` (고치기 전 상태임이 보인다):
+
+```
+f20e995 chore(db): schema.sql을 Supabase MCP로 내보낸 마감 판으로 갱신
+```
+
+  `git status --short`는 출력이 없었다(작업 트리 깨끗함).
+
+- **순서가 유일한 문제인지** 따로 보았다. 파일은 건드리지 않고 메모리에서만 순서를 바꿔
+  (`create table` 7 → 기본키·고유 제약 8 → 나머지 141) 다시 실행했다:
+
+```
+순서를 바꿔 실행한다: create table 7 -> 기본키·고유 제약 8 -> 나머지 141 (모두 156 )
+(파일은 바꾸지 않았다. 메모리에서만 순서를 바꿨다.)
+
+성공 156 / 156  오류 0 개
+```
+
+### 다. 고친 증거
+
+- 고친 커밋: `c3a39e2` (`fix(db): schema.sql 2절의 제약 순서를 기본키·고유 -> 검사 -> 외래키로 바꿈`)
+- 바꾼 것: 2절 92~129행의 **38줄을 옮기기만** 했다. 기본키·고유 8 → 검사 20 → 외래키 10.
+  줄의 내용은 하나도 바뀌지 않았다:
+
+```
+T=<임시 폴더>   # 저장소를 더럽히지 않으려고 밖에 둔다
+git show f20e995:db/schema.sql | sort > "$T/old.sorted"
+sort db/schema.sql > "$T/new.sorted"
+diff -q "$T/old.sorted" "$T/new.sorted"
+  (diff -q: 차이 없음 = 줄의 집합이 같다. 순서만 바뀌었다)
+
+git diff --stat db/schema.sql
+ db/schema.sql | 28 ++++++++++++++--------------
+ 1 file changed, 14 insertions(+), 14 deletions(-)
+```
+
+- 고친 뒤 **같은 PGlite 시험을 파일 순서 그대로** 다시 했다:
+
+```
+--- db/schema.sql 실행: 문장 156 개 ---
+성공: 문장 156 개 모두 실행됨. 오류 없음.
+
+--- 10절 점검 질의가 돌려준 행 수 ---
+  줄 1362 행수   7   select table_name
+  줄 1376 행수   7   select relname as table_name, relrowsecurity as rls_on
+  줄 1390 행수   0   select grantee, table_name, privilege_type
+  줄 1400 행수   7   select table_name, grantee, privilege_type
+  줄 1410 행수   6   select tablename, policyname, cmd, roles
+  줄 1418 행수  23   select table_name, column_name
+  줄 1435 행수   0   select c.relname as sequence_name, r.rolname as grantee,
+  줄 1454 행수  24   select p.proname,
+```
+
+  10절에 적어 둔 기대(7, 7, 0, 7, 6, 23, 0, 24)와 모두 같다.
+
+- **파일로 만든 빈 DB와 배포된 Supabase의 개수 대조** (같은 질의를 양쪽에 돌렸다):
+
+| 항목 | PGlite(파일을 적용한 빈 DB) | Supabase(배포) | 같은가 |
+|---|---|---|---|
+| 테이블 | 7 | 7 | 같음 |
+| 제약 | **73** | **38** | 다름(아래 까닭) |
+| 인덱스(제약이 만든 것 제외) | 9 | 9 | 같음 |
+| RLS 켜진 테이블 | 7 | 7 | 같음 |
+| 정책 | 6 | 6 | 같음 |
+| 테이블 권한 행(anon·authenticated) | 7 | 7 | 같음 |
+| 시퀀스 | 1 | 1 | 같음 |
+| 함수 | 24 | 24 | 같음 |
+| `security definer` 함수 | 21 | 21 | 같음 |
+| 실행 권한 준 함수 | 18 | 18 | 같음 |
+| 시퀀스에 anon·authenticated usage | 0 | 0 | 같음 |
+
+- 제약 73 대 38의 까닭은 **PostgreSQL 판 차이이고 구조 차이가 아니다.** 종류별로 세어 확인했다.
+
+| `contype` | PGlite(PG 19.0) | Supabase(PG 17.11) |
+|---|---|---|
+| `p` 기본키 | 7 | 7 |
+| `u` 고유 | 1 | 1 |
+| `c` 검사 | 20 | 20 |
+| `f` 외래키 | 10 | 10 |
+| `n` not null | **35** | (없음) |
+| 합 | 73 | 38 |
+| not null 열 수 | 35 | 35 |
+
+  PostgreSQL 18부터 not null을 `pg_constraint`에 담는다. PGlite의 `n` 35개는 양쪽에서 똑같이
+  센 not null 열 35개와 정확히 일치한다. 기본키·고유·검사·외래키 네 종류는 양쪽이 같다.
+
+### 남은 것 (이 사례에서 확인하지 못한 것)
+
+- PGlite는 **PostgreSQL 19.0**이고 배포된 Supabase는 **17.11**이다. 판 차이로 가려진 다른
+  문제가 남아 있을 수 있다. 같은 판에서 시험하려면 Supabase에 브랜치를 만들어 파일을 돌려야 한다.
+- `auth.uid()`는 시험용으로 흉내 낸 함수다. 정책이 실제로 남의 행을 걸러 내는지는 이 시험으로
+  확인한 것이 아니다. 그것은 배포된 Supabase에 publishable 키와 채점용 계정 토큰으로 직접
+  요청해 확인했다(사례 3 가-3의 security-reviewer 검토).
+- 2절의 절 제목은 내보낼 때의 「제약 (기본키, 고유, 외래키, 검사)」 그대로 두었다. 지금 파일의
+  순서는 기본키·고유 → 검사 → 외래키이므로 제목의 낱말 순서와 다르다. 「다른 내용은 바꾸지
+  말라」는 지시를 따라 손대지 않았다.
+- 임시 폴더의 시험 파일(`run.mjs`, `run2.mjs`, `run3.mjs`, `run4.mjs`, `reorder.mjs`,
+  `package.json`, `package-lock.json`)은 저장소에 넣지 않았다.
