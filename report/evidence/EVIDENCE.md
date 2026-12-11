@@ -8,6 +8,8 @@
 ## 사례 1. `db/schema.sql` 5.2 점검 쿼리가 RLS 상태를 잘못 보여 준다
 
 - 틀린 곳: `db/schema.sql` 5.2 (고치기 전 391~397행) — RLS 점검 쿼리와 그 주석 「기대: 7행 모두 relrowsecurity = true」
+- 절 번호: 그 뒤 `db/schema.sql`을 Supabase MCP로 내보낸 판으로 갱신해 이 쿼리는 **마감 판에서 10.2절**에 있다.
+  아래 「가」~「다」의 5.2는 모두 갱신 전 판의 절 번호다.
 - 어긴 규칙: **없음(해당 없음)**. 아래 「가-2」에 적은 까닭으로 공고 2장 규칙을 어긴 코드는 아니다.
   S2(publishable 키로 직접 요청해도 규칙을 못 어기게 하기)의 **자체 점검 수단**이 틀린 경우다.
   DB 상태 자체는 S2를 지키고 있다(보통 테이블 7개 모두 RLS 켜짐).
@@ -346,7 +348,8 @@ service_role   | true       | true       | true
 
 - `relacl`에서도 사라졌다: `postgres=rwU/postgres | service_role=rwU/postgres`
 - `role_usage_grants`의 `anon`·`authenticated` 행수: `0`
-- `db/schema.sql` 3.1절에 같은 revoke를, 5.7절에 점검 쿼리를 넣었다. **점검 쿼리를 실제로
+- `db/schema.sql` 3.1절에 같은 revoke를, 5.7절에 점검 쿼리를 넣었다(그 뒤 파일을 Supabase MCP로
+  내보낸 판으로 갱신해 **마감 판에서는 7절과 10.7절**이다). **점검 쿼리를 실제로
   돌려 보았다**(사례 1이 바로 점검 쿼리가 틀린 사례였으므로):
   - `anon`·`authenticated`로 → **0행** (기대와 같음)
   - 같은 쿼리의 역할만 `postgres`·`service_role`로 바꾸어 → **2행** 나옴.

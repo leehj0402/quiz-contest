@@ -88,7 +88,8 @@ RLS와 권한이 바닥을 막고 그 위에서 서버 함수가 응답 모양�
   보이지 않는다.
 - 외부인이 보는 순위표는 테이블을 읽지 않고 `qz_leaderboard` 함수가 이름·점수·걸린 시간만
   돌려준다.
-- 적용 뒤 점검 쿼리를 `db/schema.sql` 5절에 두었다(RLS, 테이블 권한, 시퀀스 권한, 정책 목록).
+- 적용 뒤 점검 쿼리를 `db/schema.sql` 10절에 두었다(RLS, 테이블 권한, 시퀀스 권한, 정책 목록,
+  함수의 `security definer`와 실행 권한).
 
 ### 비밀 값
 
@@ -107,7 +108,7 @@ RLS와 권한이 바닥을 막고 그 위에서 서버 함수가 응답 모양�
 | 테이블 | 열 | 쓰임과 까닭 |
 |---|---|---|
 | `qz_contest_sources` | `contest_id` uuid (PK), `source_text` text, `updated_at` timestamptz | 대회의 자료(붙여 넣은 글). `qz_contests`에 열로 두면 「대회 목록은 누구나 읽기」 정책에 자료가 딸려 나간다. 자료에는 근거 문장이 그대로 있어 답이 드러나므로 테이블을 나누어 출제자만 읽게 했다 |
-| `qz_ai_calls` | `id` bigserial (PK), `contest_id` uuid, `user_id` uuid, `called_at` timestamptz | AI 초안 호출 기록. 호출 상한(대회당 30회, 사용자당 분당 3회)을 DB에 적어야 서버 인스턴스가 여러 개여도 정확하다. 이 테이블은 정책도 권한도 주지 않아 앱 밖에서는 읽을 수 없다 |
+| `qz_ai_calls` | `id` bigint generated always as identity (PK), `contest_id` uuid, `user_id` uuid, `called_at` timestamptz | AI 초안 호출 기록. 호출 상한(대회당 30회, 사용자당 분당 3회)을 DB에 적어야 서버 인스턴스가 여러 개여도 정확하다. 이 테이블은 정책도 권한도 주지 않아 앱 밖에서는 읽을 수 없다 |
 
 ### 더한 열
 
@@ -127,7 +128,7 @@ RLS와 권한이 바닥을 막고 그 위에서 서버 함수가 응답 모양�
 
 | 파일 | 무엇 |
 |---|---|
-| `db/schema.sql` | **마감 판의 DB 정의**(공고 2.7.2항). 테이블·제약·RLS·테이블과 시퀀스 권한·정책, 그리고 적용 뒤 점검 쿼리 |
+| `db/schema.sql` | **마감 판의 DB 정의**(공고 2.7.2항). 2026-12-12에 **Supabase MCP로 지금 DB에서 내보낸 것**이다. 테이블과 열·제약·인덱스·RLS·정책·테이블 권한·시퀀스 권한·함수·함수 실행 권한을 1~9절에 담고, 손으로 적은 점검 쿼리를 10절에 담았다. `qz_`로 시작하지 않는 것은 넣지 않았다 |
 | `db/functions.sql` | **함수 원본.** `qz_` 함수 24개의 정의와 실행 권한, 함수 점검 쿼리(9절). 24개 가운데 21개가 `security definer`이고, 나머지 3개(`qz_ok`, `qz_blocked`, `qz_norm`)는 응답 모양을 만들거나 글을 다듬는 보조 함수여서 `security definer`가 아니다 |
 
 ## 문서 경로
