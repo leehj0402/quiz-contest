@@ -297,6 +297,16 @@ grant select on qz_responses       to authenticated;
 -- 쓰기는 security definer 함수로만 한다(db/functions.sql).
 -- 순위표(R44)는 anon이 테이블을 읽지 않고 qz_leaderboard 함수로 받는다.
 
+-- 3.1 시퀀스 권한
+--   테이블만 거두면 시퀀스가 남는다. Supabase는 public 스키마의 새 시퀀스에도
+--   anon·authenticated 권한(select·update·usage)을 기본으로 준다. qz_ 가운데
+--   시퀀스를 쓰는 것은 qz_ai_calls.id(bigserial)뿐이다.
+--
+--   qz_ai_calls에 insert 하는 것은 security definer 함수 qz_ai_quota이고, 그 함수는
+--   소유자(postgres) 권한으로 돌므로 거두어도 AI 초안 경로는 그대로 동작한다.
+--   report/evidence/EVIDENCE.md 사례 3에 거둔 뒤 실제로 눌러 본 결과를 적었다.
+revoke all on sequence qz_ai_calls_id_seq from anon, authenticated;
+
 
 -- =============================================================================
 -- 4. select 정책
@@ -446,6 +456,24 @@ where table_schema = 'public'
     ('qz_responses','attempt_id'), ('qz_responses','question_id'), ('qz_responses','choice')
   )
 order by table_name, column_name;
+
+-- 5.7 시퀀스에 anon·authenticated 권한이 남아 있는가 (3.1절)
+--   기대: 0행. 행이 나오면 3.1절의 revoke를 다시 실행한다.
+--   role_usage_grants는 usage만 보여 주는 뷰다. select·update까지 보려면
+--   has_sequence_privilege나 pg_class.relacl을 봐야 한다.
+select c.relname as sequence_name, r.rolname as grantee,
+       has_sequence_privilege(r.rolname, c.oid, 'SELECT') as select_on,
+       has_sequence_privilege(r.rolname, c.oid, 'UPDATE') as update_on,
+       has_sequence_privilege(r.rolname, c.oid, 'USAGE')  as usage_on
+from pg_class c
+cross join (select unnest(array['anon', 'authenticated']) as rolname) r
+where c.relnamespace = 'public'::regnamespace
+  and c.relkind = 'S'
+  and c.relname like 'qz!_%' escape '!'
+  and (has_sequence_privilege(r.rolname, c.oid, 'SELECT')
+    or has_sequence_privilege(r.rolname, c.oid, 'UPDATE')
+    or has_sequence_privilege(r.rolname, c.oid, 'USAGE'))
+order by c.relname, r.rolname;
 
 -- =============================================================================
 -- 다음 단계: db/functions.sql
